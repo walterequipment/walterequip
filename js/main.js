@@ -238,8 +238,9 @@ if (categoryTabs && category) {
 const product = query.get('product')?.slice(0, 180);
 const contact = document.getElementById('contactForm');
 if (product && contact) {
-    const option = new Option(product, product, true, true);
-    contact.querySelector('#product').add(option);
+    const select = contact.querySelector('#product');
+    if (![...select.options].some(item => item.value === product)) select.add(new Option(product, product));
+    select.value = product;
     option.selected = true;
 }
 
