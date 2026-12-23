@@ -1,6 +1,6 @@
 (() => {
   const key='walter-ad-measurement', id='AW-18651840827';
-  let choice;
+  let choice, confirmed;
   try {choice=sessionStorage.getItem(key)} catch {return}
   if(navigator.globalPrivacyControl) return;
   // Only measure a confirmation after a recent submission in this tab.
@@ -11,6 +11,7 @@
       const last=JSON.parse(sessionStorage.getItem(pending));
       sessionStorage.removeItem(pending);
       if(!last || last.via!==via || Date.now()-last.time>1800000 || choice!=='allow') return;
+      confirmed=last;
     } catch {return}
   }
   for(const form of document.querySelectorAll('form#applyForm, form#contactForm')){
@@ -18,7 +19,7 @@
       try {
         if(sessionStorage.getItem(key)==='allow'){
           const via=form.id==='applyForm'?'dealer':'contact';
-          sessionStorage.setItem(pending,JSON.stringify({via,time:Date.now()}));
+          sessionStorage.setItem(pending,JSON.stringify({via,time:Date.now(),ref:crypto.randomUUID()}));
         }
       } catch { /* Never interrupt an inquiry. */ }
     });
@@ -29,7 +30,15 @@
     window.gtag=gtag;
     gtag('consent','default',{ad_storage:'granted',ad_user_data:'granted',ad_personalization:'denied',analytics_storage:'denied'});
     gtag('js',new Date());
-    gtag('config',id,{allow_ad_personalization_signals:false,allow_enhanced_conversions:false});
+    gtag('config',id,{allow_ad_personalization_signals:false,allow_enhanced_conversions:false,send_page_view:!confirmed});
+    if(confirmed){
+      // Both lead forms share one action. Never send contact details.
+      gtag('event','conversion',{
+        send_to:id+'/f9uICI3A7NIdELuC8r1F',
+        transaction_id:confirmed.ref,
+        lead_source:confirmed.via
+      });
+    }
     const script=document.createElement('script');
     script.async=true;
     script.src='https://www.googletagmanager.com/gtag/js?id='+id;
