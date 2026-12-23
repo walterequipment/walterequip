@@ -70,7 +70,7 @@ document.addEventListener('keydown', (e) => {
 // ================================================
 function setActiveNavLink() {
     const currentPage = document.documentElement.dataset.page || 'home';
-    const navPage = ['mini-excavators', 'parts'].includes(currentPage) ? 'products' : currentPage;
+    const navPage = ['mini-excavators'].includes(currentPage) ? 'products' : currentPage;
     navLinks.forEach(link => {
         link.classList.toggle('active', link.dataset.navPage === navPage);
     });
@@ -229,27 +229,38 @@ function setupFormValidation(formEl, submitBtnId) {
 setupFormValidation(document.getElementById('applyForm'), 'appSubmitBtn');
 setupFormValidation(document.getElementById('contactForm'), 'submitBtn');
 
-// Product inquiry links now open the dedicated contact page and retain the
-// selected product name in the query string.
-document.querySelectorAll('.product-card').forEach(card => {
-    const link = card.querySelector('.product-card-link');
-    const title = card.querySelector('.product-card-title');
-    if (link && title && !link.hasAttribute('data-product-page')) {
-        link.href = `contact.html?product=${encodeURIComponent(title.textContent.trim())}`;
-    }
-});
-
-const requestedProduct = new URLSearchParams(window.location.search).get('product');
-const contactForm = document.getElementById('contactForm');
-if (requestedProduct && contactForm) {
-    const productReference = document.createElement('input');
-    productReference.type = 'hidden';
-    productReference.name = 'product_reference';
-    productReference.value = requestedProduct;
-    contactForm.prepend(productReference);
+// Retain product context without rendering untrusted HTML.
+const query = new URLSearchParams(location.search);
+const category = query.get('category');
+if (categoryTabs && category) {
+    Array.from(categoryTabs.querySelectorAll('button')).find(t => t.dataset.category === category)?.click();
+}
+const product = query.get('product')?.slice(0, 180);
+const contact = document.getElementById('contactForm');
+if (product && contact) {
+    const option = new Option(product, product, true, true);
+    contact.querySelector('#product').add(option);
+    option.selected = true;
 }
 
-// ================================================
+// Keep approved campaign labels for this tab only. No contact fields stored.
+const fields = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content'];
+try {
+    if (query.has('utm_source')) {
+        fields.forEach(key => {
+            const value = query.get(key);
+            sessionStorage.removeItem(key);
+            if (value && /^[a-z0-9_-]{1,80}$/i.test(value)) sessionStorage.setItem(key, value);
+        });
+    }
+    for (const form of document.querySelectorAll('form[method="POST"]')) {
+        fields.forEach(key => {
+            const value = sessionStorage.getItem(key);
+            if (value) form.append(Object.assign(document.createElement('input'), {type:'hidden', name:key, value}));
+        });
+    }
+} catch { /* Storage can be disabled. Forms still work. */ }
+
 // 7. SMOOTH SCROLL
 // ================================================
 document.querySelectorAll('a[href^="#"]').forEach(anchor => {
@@ -265,7 +276,7 @@ document.querySelectorAll('a[href^="#"]').forEach(anchor => {
 
             window.scrollTo({
                 top: targetPosition,
-                behavior: 'smooth'
+                behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
             });
         }
     });
@@ -292,14 +303,14 @@ window.addEventListener(
     { passive: true }
 );
 
-// ================================================
-// 9. CONSOLE BRANDING
-// ================================================
-console.log(
-    '%c🚜 Walter Equipment',
-    'font-size: 16px; font-weight: bold; color: #1b5e20;'
-);
-console.log(
-    '%cMini Excavators, Attachments & Parts | Dealer Program Available',
-    'font-size: 12px; color: #6b8e6b;'
-);
+const estimator = document.getElementById('margin');
+if (estimator) {
+    const dollars = new Intl.NumberFormat('en-US', { style:'currency', currency:'USD' });
+    estimator.addEventListener('input', () => {
+        const [cost, prep, resale] = Array.from(estimator.querySelectorAll('input'), node => node.valueAsNumber);
+        const profit = resale - cost - prep;
+        estimator.querySelector('output').value = cost >= 0 && prep >= 0 && resale > 0 && Number.isFinite(profit)
+            ? dollars.format(profit) + ' per unit · ' + (100 * profit / resale).toFixed(1) + '% margin'
+            : 'Enter valid costs and a positive resale price.';
+    });
+}
