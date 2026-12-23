@@ -241,7 +241,15 @@ if (product && contact) {
     const select = contact.querySelector('#product');
     if (![...select.options].some(item => item.value === product)) select.add(new Option(product, product));
     select.value = product;
-    option.selected = true;
+}
+if (contact) {
+    const select = contact.querySelector('#product');
+    const hint = contact.querySelector('#parts-hint');
+    const showHint = () => {
+        if (hint) hint.hidden = !(select.value === 'parts' || /\(WE[0-9]+\)/i.test(select.value));
+    };
+    select.addEventListener('change', showHint);
+    showHint();
 }
 
 // Keep approved campaign labels for this tab only. No contact fields stored.
